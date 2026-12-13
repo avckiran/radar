@@ -1,4 +1,4 @@
-import { addDays, daysBetween, endOfWeek, monthDay, todayInZone, weekdayShort } from '../dates.js';
+import { addDays, daysBetween, dueWeekOf, endOfWeek, monthDay, todayInZone, weekdayShort } from '../dates.js';
 import { isReturnedSnooze, plural, waitingAgeDays } from './needsAttention.js';
 
 // The boxes on the Home screen. The email keeps using needsAttention.js; these rules are for Home only.
@@ -21,6 +21,7 @@ function attentionRow(item, label, tone) {
     segment: segmentOf(item),
     creator: item.creator ?? '',
     dueDate: item.due_date ?? null,
+    effort: item.effort ?? null,
     label,
     tone,
     actions: ['done', 'snooze'],
@@ -49,6 +50,8 @@ export function attentionSections(items, { now, timeZone }) {
       sections.tomorrow.push(attentionRow(item, null, 'plain'));
     } else if (due && due > tomorrow && due <= weekEnd) {
       sections.restOfWeek.push(attentionRow(item, weekdayShort(due), 'plain'));
+    } else if (!returned && !due && dueWeekOf(item.due_week_start, today) === 'this') {
+      sections.restOfWeek.push(attentionRow(item, 'This week', 'plain'));
     } else if (returned) {
       // came back from snooze with no date this week: it is yours today
       sections.today.push(attentionRow(item, 'Back from snooze', 'soon'));

@@ -1,4 +1,4 @@
-import { addDays, daysBetween, endOfWeek, monthDay, todayInZone, weekdayShort } from '../dates.js';
+import { addDays, daysBetween, dueWeekOf, endOfWeek, monthDay, todayInZone, weekdayShort } from '../dates.js';
 import { effectiveState } from './needsAttention.js';
 import { attentionSections, followUpRows, notesPreview } from './homeBoxes.js';
 
@@ -29,7 +29,7 @@ export function segmentCards(segments, items, today) {
       color: segment.color,
       activeCount: active.length,
       waitingCount: waiting.length,
-      nextDue: nextDue ? nextDueLabel(nextDue, today) : null,
+      nextDue: nextDue ? nextDueLabel(nextDue, today) : active.some((i) => dueWeekOf(i.due_week_start, today) === 'this') ? 'this week' : null,
     };
   });
 }

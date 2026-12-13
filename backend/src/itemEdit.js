@@ -1,8 +1,8 @@
 import { withTransaction } from './db.js';
-import { isValidYmd, todayInZone } from './dates.js';
+import { DUE_WEEKS, isValidYmd, todayInZone, weekStartFor } from './dates.js';
 import { HttpError, isUuid } from './errors.js';
 import { dayWithDate } from './history.js';
-import { LIMITS, domainOf, normalizeUrl } from './capture.js';
+import { EFFORTS, LIMITS, domainOf, normalizeUrl } from './capture.js';
 import { findSegmentFor } from './segmentRules.js';
 
 function clean(value) {
@@ -16,7 +16,7 @@ function limit(label, value, max) {
 async function lockItem(tx, householdId, itemId) {
   if (!isUuid(itemId)) throw new HttpError(404, 'Item not found.');
   const found = await tx.query(
-    `select id, kind, state, segment_id, title, body, url, description, due_date, follow_up_date, waiting_since
+    `select id, kind, state, segment_id, title, body, url, description, due_date, due_week_start, effort, follow_up_date, waiting_since
        from items where id = $1 and household_id = $2 and deleted_at is null for update`,
     [itemId, householdId]
   );
@@ -32,7 +32,9 @@ function addEvent(tx, { householdId, actorId, itemId, type, from = null, to = nu
   );
 }
 
-export function planEdit(item, input) {
+const EFFORT_LABEL = { small: 'Small', medium: 'Medium', large: 'Large' };
+
+export function planEdit(item, input, today = null) {
   const fields = input && typeof input === 'object' ? input : {};
   const changes = {};
   const notes = [];
@@ -42,6 +44,8 @@ export function planEdit(item, input) {
   };
 
   if (has('dueDate') && item.kind !== 'action') reject('A due date');
+  if (has('dueWeek') && item.kind !== 'action') reject('A due week');
+  if (has('effort') && item.kind !== 'action') reject('Effort');
   if (has('description') && item.kind !== 'link') reject('A description');
   if (has('url') && item.kind === 'note') reject('A link');
   if (has('body') && item.kind === 'link') reject('Notes');
@@ -95,24 +99,48 @@ export function planEdit(item, input) {
     }
   }
 
-  if (has('dueDate')) {
-    const due = fields.dueDate === '' ? null : (fields.dueDate ?? null);
-    if (due !== null && (!isValidYmd(due) || due < '2000-01-01' || due > '2100-12-31')) {
+  if (has('dueDate') || has('dueWeek')) {
+    const newDue = has('dueDate') && fields.dueDate !== '' ? (fields.dueDate ?? null) : null;
+    const newWeek = has('dueWeek') && fields.dueWeek !== '' ? (fields.dueWeek ?? null) : null;
+    if (newDue !== null && (!isValidYmd(newDue) || newDue < '2000-01-01' || newDue > '2100-12-31')) {
       throw new HttpError(400, 'That due date isn’t valid.');
     }
-    if (due !== (item.due_date ?? null)) {
+    if (newWeek !== null && !DUE_WEEKS.includes(newWeek)) throw new HttpError(400, 'Choose This week or Next week.');
+    if (newDue && newWeek) throw new HttpError(400, 'Choose a day or a week, not both.');
+
+    let due = has('dueDate') ? newDue : (item.due_date ?? null);
+    let weekStart = has('dueWeek') ? (newWeek ? weekStartFor(newWeek, today) : null) : (item.due_week_start ?? null);
+    if (newWeek) due = null;
+    if (newDue) weekStart = null;
+
+    if (due !== (item.due_date ?? null) || weekStart !== (item.due_week_start ?? null)) {
       changes.due_date = due;
-      notes.push({ field: 'dueDate', text: due ? `Changed due date to ${dayWithDate(due)}` : 'Removed the due date', from: item.due_date, to: due });
+      changes.due_week_start = weekStart;
+      const text = due
+        ? `Changed due date to ${dayWithDate(due)}`
+        : weekStart
+          ? `Changed due date to ${newWeek === 'next' ? 'next week' : 'this week'}`
+          : 'Removed the due date';
+      notes.push({ field: 'dueDate', text, from: item.due_date ?? item.due_week_start ?? null, to: due ?? weekStart });
+    }
+  }
+
+  if (has('effort')) {
+    const effort = fields.effort === '' ? null : (fields.effort ?? null);
+    if (effort !== null && !EFFORTS.includes(effort)) throw new HttpError(400, 'Effort is Small, Medium or Large.');
+    if (effort !== (item.effort ?? null)) {
+      changes.effort = effort;
+      notes.push({ field: 'effort', text: effort ? `Set effort to ${EFFORT_LABEL[effort]}` : 'Removed the effort', from: item.effort, to: effort });
     }
   }
 
   return { changes, notes, segmentId: has('segmentId') ? fields.segmentId : undefined };
 }
 
-export async function updateItem(db, { householdId, actorId }, itemId, input) {
+export async function updateItem(db, { householdId, actorId, timeZone }, itemId, input, now = new Date()) {
   await withTransaction(db, async (tx) => {
     const item = await lockItem(tx, householdId, itemId);
-    const plan = planEdit(item, input);
+    const plan = planEdit(item, input, todayInZone(now, timeZone));
     const events = [...plan.notes.map((n) => ({ type: 'edited', note: n.text, data: { field: n.field, from: n.from ?? null, to: n.to ?? null } }))];
     const sets = { ...plan.changes };
 

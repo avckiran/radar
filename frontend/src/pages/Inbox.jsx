@@ -50,10 +50,10 @@ export default function Inbox() {
   }, []);
 
   const move = useCallback(
-    async (item, segmentId, dueDate) => {
+    async (item, segmentId, extras) => {
       setBusyId(item.id);
       try {
-        const result = await apiPost(`/api/items/${item.id}/sort`, { segmentId, dueDate });
+        const result = await apiPost(`/api/items/${item.id}/sort`, { segmentId, ...extras });
         setData((d) => (d ? { ...d, items: d.items.filter((i) => i.id !== item.id) } : d));
         setExpanded(null);
         toast.show(`Moved to ${result.segmentName}`);
@@ -142,6 +142,7 @@ export default function Inbox() {
                 <span className="rd-fill">Item</span>
                 <span className="inbox-wide__segment">Segment</span>
                 <span className="inbox-wide__due">Due date</span>
+                <span className="inbox-wide__effort">Effort</span>
                 <span className="inbox-wide__move" />
               </div>
               <ul className="home__list home__list--tight">
@@ -154,7 +155,7 @@ export default function Inbox() {
                       offline={offline}
                       active={desktop && currentId === item.id}
                       onActivate={() => setActiveId(item.id)}
-                      onMove={(segmentId, dueDate) => move(item, segmentId, dueDate)}
+                      onMove={(segmentId, extras) => move(item, segmentId, extras)}
                       openItem={openItem}
                       showNumbers={desktop}
                       controller={controller}
@@ -200,7 +201,7 @@ export default function Inbox() {
                           today={data.today}
                           busy={busyId === item.id}
                           offline={offline}
-                          onMove={(segmentId, dueDate) => move(item, segmentId, dueDate)}
+                          onMove={(segmentId, extras) => move(item, segmentId, extras)}
                           openDetails={itemLink(item.id)}
                         />
                       )}

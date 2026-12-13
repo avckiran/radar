@@ -1,10 +1,23 @@
-import { daysBetween, endOfWeek, monthDay, todayInZone, weekdayShort } from '../dates.js';
+import { daysBetween, dueWeekOf, endOfWeek, monthDay, todayInZone, weekdayShort } from '../dates.js';
 
 const SOON_DAYS = 2;
 const AGED_INBOX_DAYS = 2;
 
 export function plural(n, word) {
   return `${n} ${word}${n === 1 ? '' : 's'}`;
+}
+
+const WEEK_TAGS = { this: { kind: 'soon', label: 'This week' }, next: { kind: 'later', label: 'Next week' } };
+
+export function weekTag(item, today) {
+  return WEEK_TAGS[dueWeekOf(item.due_week_start, today)] ?? null;
+}
+
+// Dated tasks first, then This week, then Next week, then tasks with no date
+export function dueSortKey(item, today) {
+  if (item.due_date) return item.due_date;
+  const week = dueWeekOf(item.due_week_start, today);
+  return week === 'this' ? '9998-01-01' : week === 'next' ? '9998-06-01' : '9999-12-31';
 }
 
 export function dueTag(dueDate, today) {
@@ -57,7 +70,9 @@ function toRow(item, reason, tag, today) {
     segment: item.segment_id ? { id: item.segment_id, name: item.segment_name, color: item.segment_color } : null,
     creator: item.creator ?? '',
     dueDate: item.due_date ?? null,
-    due: item.due_date ? dueTag(item.due_date, today) : null,
+    dueWeek: dueWeekOf(item.due_week_start, today),
+    effort: item.effort ?? null,
+    due: item.due_date ? dueTag(item.due_date, today) : weekTag(item, today),
     reason,
     tag,
     actions: actionsFor(item, reason),
@@ -82,13 +97,15 @@ export function needsAttention(items, { now, timeZone, nudgeDays }) {
     }
     if (item.kind !== 'action') continue;
 
+    const dueThisWeek = dueWeekOf(item.due_week_start, today) === 'this';
     if (isReturnedSnooze(item, today)) {
       const row = toRow(item, 'returned', { kind: 'snoozed', label: 'Back from snooze' }, today);
-      (item.due_date ? dated : undatedReturns).push({ item, row });
+      (item.due_date || dueThisWeek ? dated : undatedReturns).push({ item, row });
       continue;
     }
-    if ((item.state === 'active' || item.state === 'waiting') && item.due_date && item.due_date <= weekEnd) {
-      const tag = item.state === 'waiting' ? waitingTag(item, today, timeZone) : dueTag(item.due_date, today);
+    if ((item.state === 'active' || item.state === 'waiting') && ((item.due_date && item.due_date <= weekEnd) || dueThisWeek)) {
+      let tag = item.due_date ? dueTag(item.due_date, today) : WEEK_TAGS.this;
+      if (item.state === 'waiting') tag = waitingTag(item, today, timeZone);
       dated.push({ item, row: toRow(item, 'due', tag, today) });
       continue;
     }
@@ -99,7 +116,7 @@ export function needsAttention(items, { now, timeZone, nudgeDays }) {
     }
   }
 
-  const byDue = (a, b) => a.item.due_date.localeCompare(b.item.due_date) || a.item.title.localeCompare(b.item.title);
+  const byDue = (a, b) => dueSortKey(a.item, today).localeCompare(dueSortKey(b.item, today)) || a.item.title.localeCompare(b.item.title);
   const byDate = (key) => (a, b) => a.item[key] - b.item[key] || a.item.title.localeCompare(b.item.title);
 
   return [

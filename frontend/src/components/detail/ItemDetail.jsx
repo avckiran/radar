@@ -5,6 +5,9 @@ import Overlay from '../ui/Overlay.jsx';
 import StateTag from '../home/StateTag.jsx';
 import SnoozePicker from '../home/SnoozePicker.jsx';
 import Field from './Field.jsx';
+import ChoiceField from './ChoiceField.jsx';
+import { DueChoice, EffortChoice } from '../ui/DueChoice.jsx';
+import { duePayload, effortOf, weekLabel } from '../../lib/due.js';
 import Timeline from './Timeline.jsx';
 import WaitingBlock from './WaitingBlock.jsx';
 import { doneBody } from '../../lib/followUp.js';
@@ -253,17 +256,28 @@ export default function ItemDetail({ itemId, mode, onClose }) {
             onSave={(segmentId) => patch({ segmentId })}
           />
           {item.kind === 'action' && (
-            <Field
+            <ChoiceField
               label="Due date"
-              type="date"
-              display={item.dueDate ? shortDate(item.dueDate) : null}
-              value={item.dueDate ?? ''}
+              display={item.dueDate ? shortDate(item.dueDate) : weekLabel(item.dueWeek)}
               placeholder="No date"
-              min={addDays(today, -365)}
-              allowClear
+              initial={{ week: item.dueWeek ?? '', date: item.dueDate ?? '' }}
               disabled={disabled}
-              onSave={(dueDate) => patch({ dueDate: dueDate || null })}
-            />
+              onSave={(due) => patch(duePayload(due))}
+            >
+              {(draft, setDraft) => <DueChoice week={draft.week} date={draft.date} min={addDays(today, -365)} onChange={setDraft} />}
+            </ChoiceField>
+          )}
+          {item.kind === 'action' && (
+            <ChoiceField
+              label="Effort"
+              display={effortOf(item.effort) && `${effortOf(item.effort).label} · ${effortOf(item.effort).hint}`}
+              placeholder="No effort"
+              initial={item.effort ?? ''}
+              disabled={disabled}
+              onSave={(effort) => patch({ effort: effort || null })}
+            >
+              {(draft, setDraft) => <EffortChoice value={draft} onChange={setDraft} />}
+            </ChoiceField>
           )}
           {item.kind === 'link' && (
             <>

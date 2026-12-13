@@ -2,14 +2,18 @@ import { useEffect, useRef, useState } from 'react';
 import Icon from '../Icon.jsx';
 import SegmentChip from '../home/SegmentChip.jsx';
 import { inboxMeta } from './InboxMeta.js';
+import { EFFORTS, duePayload } from '../../lib/due.js';
 
 export default function SortWideRow({ item, segments, busy, offline, active, onActivate, onMove, openItem, showNumbers, controller }) {
   const [segmentId, setSegmentId] = useState('');
+  const [dueMode, setDueMode] = useState('');
   const [dueDate, setDueDate] = useState('');
+  const [effort, setEffort] = useState('');
   const [open, setOpen] = useState(false);
   const box = useRef(null);
   const segment = segments.find((s) => s.id === segmentId);
   const isAction = item.kind === 'action';
+  const moveWith = () => onMove(segmentId, isAction ? { ...duePayload({ week: dueMode === 'day' ? '' : dueMode, date: dueMode === 'day' ? dueDate : '' }), effort: effort || null } : {});
 
   useEffect(() => {
     controller.current = {
@@ -21,7 +25,7 @@ export default function SortWideRow({ item, segments, busy, offline, active, onA
             setOpen(false);
           }
         },
-        move: () => segment && !busy && !offline && onMove(segmentId, isAction ? dueDate || null : null),
+        move: () => segment && !busy && !offline && moveWith(),
         toggle: () => setOpen((v) => !v),
       },
     };
@@ -73,9 +77,34 @@ export default function SortWideRow({ item, segments, busy, offline, active, onA
 
       <div className="inbox-wide__due">
         {isAction ? (
-          <input type="date" className="rd-input" aria-label={`Due date for ${item.title}`} value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+          <>
+            <select className="rd-input" aria-label={`Due date for ${item.title}`} value={dueMode} onChange={(e) => setDueMode(e.target.value)}>
+              <option value="">No date</option>
+              <option value="this">This week</option>
+              <option value="next">Next week</option>
+              <option value="day">Pick a day</option>
+            </select>
+            {dueMode === 'day' && (
+              <input type="date" className="rd-input" aria-label={`Pick a day for ${item.title}`} value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+            )}
+          </>
         ) : (
           <span className="rd-t-secondary rd-quiet">No date</span>
+        )}
+      </div>
+
+      <div className="inbox-wide__effort">
+        {isAction ? (
+          <select className="rd-input" aria-label={`Effort for ${item.title}`} value={effort} onChange={(e) => setEffort(e.target.value)}>
+            <option value="">No effort</option>
+            {EFFORTS.map((e) => (
+              <option key={e.key} value={e.key}>
+                {e.label}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <span className="rd-t-secondary rd-quiet">—</span>
         )}
       </div>
 
@@ -83,7 +112,7 @@ export default function SortWideRow({ item, segments, busy, offline, active, onA
         type="button"
         className="rd-btn rd-btn--primary inbox-wide__move"
         disabled={!segment || busy || offline}
-        onClick={() => onMove(segmentId, isAction ? dueDate || null : null)}
+        onClick={moveWith}
       >
         Move
       </button>

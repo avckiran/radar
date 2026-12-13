@@ -1,4 +1,4 @@
-export const ITEM_COLUMNS = `i.id, i.kind, i.state, i.title, i.body, i.url, i.due_date, i.snoozed_until, i.follow_up_date,
+export const ITEM_COLUMNS = `i.id, i.kind, i.state, i.title, i.body, i.url, i.due_date, i.due_week_start, i.effort, i.snoozed_until, i.follow_up_date,
        i.waiting_since, i.waiting_on, i.description, i.created_at, i.updated_at, i.completed_at, i.segment_id,
        s.name as segment_name, s.color as segment_color, u.display_name as creator`;
 

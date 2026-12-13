@@ -1,4 +1,5 @@
 import Icon from '../Icon.jsx';
+import EffortTag from '../ui/EffortTag.jsx';
 
 // Same look as a row in the email: a thick left edge in the segment colour,
 // the title, the segment name small underneath and a short label on the right.
@@ -29,6 +30,7 @@ export default function ItemRow({ row, disabled, onAction, onOpen }) {
     <RowShell segment={row.segment}>
       <RowText title={row.title} segment={row.segment} creator={row.creator} sub={row.sub} onOpen={() => onOpen(row.id)} />
       {row.label && <span className={`hrow__label hrow__label--${row.tone}`}>{row.label}</span>}
+      <EffortTag effort={row.effort} />
       <div className="hrow__actions">
         {row.actions.map((key) => {
           const action = ACTIONS[key];
