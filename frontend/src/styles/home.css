@@ -630,3 +630,39 @@ a.home__quiet {
 .hrow__open:hover .hrow__title {
   text-decoration: underline;
 }
+
+.effort-tag {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 20px;
+  padding: 0 var(--space-4);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface-2);
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--ink-2);
+}
+.choice__hint {
+  flex: 1 1 100%;
+}
+.inbox-wide__due {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.inbox-wide__effort {
+  width: 104px;
+  flex: none;
+}
+.sorter__dates {
+  flex-wrap: wrap;
+}
+.sorter__dates > .rd-input {
+  flex: 1 1 100%;
+}

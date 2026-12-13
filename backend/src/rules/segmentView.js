@@ -1,6 +1,6 @@
 import { daysBetween, monthDay, todayInZone, weekdayShort } from '../dates.js';
 import { domainOf } from '../capture.js';
-import { dueTag, effectiveState, isReturnedSnooze, waitingTag } from './needsAttention.js';
+import { dueSortKey, dueTag, effectiveState, isReturnedSnooze, waitingTag, weekTag } from './needsAttention.js';
 import { segmentCards } from './home.js';
 
 export const DONE_PAGE = 25;
@@ -20,6 +20,8 @@ function actionRow(item, today, timeZone) {
     tag = waitingTag(item, today, timeZone);
   } else if (item.due_date) {
     tag = dueTag(item.due_date, today);
+  } else if (weekTag(item, today)) {
+    tag = weekTag(item, today);
   } else {
     tag = { kind: 'none', label: 'No date' };
   }
@@ -28,6 +30,7 @@ function actionRow(item, today, timeZone) {
     state: effectiveState(item, today),
     title: item.title,
     dueDate: item.due_date ?? null,
+    effort: item.effort ?? null,
     creator: item.creator ?? '',
     tag,
   };
@@ -54,7 +57,7 @@ export function buildSegmentView({ segment, items, doneCount, doneItems, now, ti
 
   const active = actions
     .filter((i) => effectiveState(i, today) === 'active')
-    .sort((a, b) => (a.due_date ?? '9999').localeCompare(b.due_date ?? '9999') || byTitle(a, b));
+    .sort((a, b) => dueSortKey(a, today).localeCompare(dueSortKey(b, today)) || byTitle(a, b));
   const waiting = actions.filter((i) => i.state === 'waiting').sort((a, b) => a.waiting_since - b.waiting_since || byTitle(a, b));
   const snoozed = actions
     .filter((i) => i.state === 'snoozed' && !isReturnedSnooze(i, today))

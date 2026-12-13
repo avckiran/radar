@@ -20,7 +20,7 @@ export function itemsRouter({ db, now = () => new Date() }) {
 
   router.patch('/:id', async (req, res) => {
     const ctx = req.ctx;
-    await updateItem(db, { householdId: ctx.householdId, actorId: ctx.user.id }, req.params.id, req.body);
+    await updateItem(db, { householdId: ctx.householdId, actorId: ctx.user.id, timeZone: ctx.timeZone }, req.params.id, req.body, now());
     res.json(await loadDetail(db, ctx, req.params.id, now()));
   });
 
@@ -43,7 +43,7 @@ export function itemsRouter({ db, now = () => new Date() }) {
 
   router.post('/', async (req, res) => {
     const ctx = req.ctx;
-    const result = await createItem(db, { householdId: ctx.householdId, actorId: ctx.user.id }, req.body);
+    const result = await createItem(db, { householdId: ctx.householdId, actorId: ctx.user.id, timeZone: ctx.timeZone }, req.body, now());
     res.status(result.created ? 201 : 200).json(result);
   });
 
@@ -55,6 +55,10 @@ export function itemsRouter({ db, now = () => new Date() }) {
       itemId: req.params.id,
       segmentId: req.body?.segmentId,
       dueDate: req.body?.dueDate,
+      dueWeek: req.body?.dueWeek,
+      effort: req.body?.effort,
+      timeZone: ctx.timeZone,
+      now: now(),
     });
     res.json(result);
   });

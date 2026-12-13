@@ -12,7 +12,7 @@ const SECTION_MAX = 15;
 function dueRow(row, today) {
   let label;
   let tone = 'plain';
-  if (!row.dueDate) label = 'Back from snooze';
+  if (!row.dueDate) label = row.dueWeek ? 'This week' : 'Back from snooze';
   else {
     const diff = daysBetween(today, row.dueDate);
     if (diff < 0) {

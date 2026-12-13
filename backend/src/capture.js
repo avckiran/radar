@@ -1,10 +1,11 @@
 import { withTransaction } from './db.js';
-import { isValidYmd } from './dates.js';
+import { DUE_WEEKS, isValidYmd, todayInZone, weekStartFor } from './dates.js';
 import { HttpError, isUuid } from './errors.js';
 import { findSegmentFor } from './segmentRules.js';
 
 export const LIMITS = { title: 300, body: 20000, description: 1000, url: 2000 };
 const KINDS = ['action', 'note', 'link'];
+export const EFFORTS = ['small', 'medium', 'large'];
 
 function text(value) {
   return typeof value === 'string' ? value.trim() : '';
@@ -50,6 +51,8 @@ export function validateCapture(input) {
   const description = text(raw.description);
   let url = null;
   let dueDate = null;
+  let dueWeek = null;
+  let effort = null;
 
   tooLong('The title', title, LIMITS.title);
   tooLong('The note', body, LIMITS.body);
@@ -66,6 +69,15 @@ export function validateCapture(input) {
         throw new HttpError(400, 'That due date isn’t valid.');
       }
       dueDate = raw.dueDate;
+    }
+    if (raw.dueWeek != null && raw.dueWeek !== '') {
+      if (!DUE_WEEKS.includes(raw.dueWeek)) throw new HttpError(400, 'Choose This week or Next week.');
+      if (dueDate) throw new HttpError(400, 'Choose a day or a week, not both.');
+      dueWeek = raw.dueWeek;
+    }
+    if (raw.effort != null && raw.effort !== '') {
+      if (!EFFORTS.includes(raw.effort)) throw new HttpError(400, 'Effort is Small, Medium or Large.');
+      effort = raw.effort;
     }
   }
   if (kind === 'note') {
@@ -86,14 +98,17 @@ export function validateCapture(input) {
     url,
     description: kind === 'link' && description ? description : null,
     dueDate,
+    dueWeek,
+    effort,
     segmentId: raw.segmentId ?? null,
   };
 }
 
-const SUMMARY = `id, kind, state, title, segment_id as "segmentId", due_date as "dueDate"`;
+const SUMMARY = `id, kind, state, title, segment_id as "segmentId", due_date as "dueDate", due_week_start as "dueWeekStart", effort`;
 
-export async function createItem(db, { householdId, actorId }, input) {
+export async function createItem(db, { householdId, actorId, timeZone }, input, now = new Date()) {
   const item = validateCapture(input);
+  const dueWeekStart = item.dueWeek ? weekStartFor(item.dueWeek, todayInZone(now, timeZone)) : null;
   return withTransaction(db, async (tx) => {
     let segment = null;
     if (item.segmentId) {
@@ -101,11 +116,11 @@ export async function createItem(db, { householdId, actorId }, input) {
     }
     const state = segment ? 'active' : 'inbox';
     const inserted = await tx.query(
-      `insert into items (id, household_id, segment_id, kind, state, title, body, url, description, due_date, created_by)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+      `insert into items (id, household_id, segment_id, kind, state, title, body, url, description, due_date, due_week_start, effort, created_by)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
        on conflict (id) do nothing
        returning ${SUMMARY}`,
-      [item.id, householdId, segment?.id ?? null, item.kind, state, item.title, item.body, item.url, item.description, item.dueDate, actorId]
+      [item.id, householdId, segment?.id ?? null, item.kind, state, item.title, item.body, item.url, item.description, item.dueDate, dueWeekStart, item.effort, actorId]
     );
     if (inserted.rows[0]) {
       await tx.query(

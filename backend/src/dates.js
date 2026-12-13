@@ -38,6 +38,23 @@ export function endOfWeek(ymd) {
   return addDays(ymd, 6 - weekdayOf(ymd));
 }
 
+export function startOfWeek(ymd) {
+  return addDays(ymd, -weekdayOf(ymd));
+}
+
+export const DUE_WEEKS = ['this', 'next'];
+
+export function weekStartFor(which, today) {
+  const start = startOfWeek(today);
+  return which === 'next' ? addDays(start, 7) : start;
+}
+
+// A week left open past its Saturday rolls forward and counts as this week
+export function dueWeekOf(weekStart, today) {
+  if (!weekStart) return null;
+  return weekStart <= startOfWeek(today) ? 'this' : 'next';
+}
+
 export function daysBetween(fromYmd, toYmd) {
   return Math.round((toUtcDate(toYmd) - toUtcDate(fromYmd)) / 86400000);
 }

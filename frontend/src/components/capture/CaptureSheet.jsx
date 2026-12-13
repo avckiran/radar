@@ -3,7 +3,9 @@ import Icon from '../Icon.jsx';
 import Overlay from '../ui/Overlay.jsx';
 import { apiPost } from '../../lib/api.js';
 import { newId } from '../../lib/ids.js';
-import { addDays, monthDay, weekdayShort } from '../../lib/dates.js';
+import { monthDay, weekdayShort } from '../../lib/dates.js';
+import { duePayload, effortOf, weekLabel } from '../../lib/due.js';
+import { DueChoice, EffortChoice } from '../ui/DueChoice.jsx';
 import { domainOf, looksLikeUrl } from '../../lib/links.js';
 import { useShellData } from '../../hooks/useShellData.jsx';
 import { useOnline } from '../../hooks/useOnline.js';
@@ -75,7 +77,6 @@ export default function CaptureSheet({ initialSegmentId = '', onClose, onSaved }
   const wide = useMediaQuery('(min-width: 768px)');
   const desktop = useMediaQuery('(min-width: 1024px)');
   const segments = shell.data?.segments ?? [];
-  const today = shell.data?.today ?? null;
 
   const [draft, setDraft] = useState(() => ({
     type: readLastType(),
@@ -86,6 +87,8 @@ export default function CaptureSheet({ initialSegmentId = '', onClose, onSaved }
     attachedUrl: '',
     segmentId: initialSegmentId,
     dueDate: '',
+    dueWeek: '',
+    effort: '',
   }));
   const [expanded, setExpanded] = useState(false);
   const [panel, setPanel] = useState(null);
@@ -97,7 +100,7 @@ export default function CaptureSheet({ initialSegmentId = '', onClose, onSaved }
   const root = useRef(null);
   const mounted = useRef(false);
 
-  const { type, title, body, url, description, attachedUrl, segmentId, dueDate } = draft;
+  const { type, title, body, url, description, attachedUrl, segmentId, dueDate, dueWeek, effort } = draft;
   const info = TYPES[type];
   const segment = segments.find((s) => s.id === segmentId) ?? null;
   const dirty = [title, body, url, description, attachedUrl].some((v) => v.trim());
@@ -135,7 +138,7 @@ export default function CaptureSheet({ initialSegmentId = '', onClose, onSaved }
     const base = { id: itemId.current, kind: type, segmentId: segmentId || null };
     const payload =
       type === 'action'
-        ? { ...base, title, dueDate: dueDate || null, url: attachedUrl || null }
+        ? { ...base, title, ...duePayload({ week: dueWeek, date: dueDate }), effort: effort || null, url: attachedUrl || null }
         : type === 'note'
           ? { ...base, title, body }
           : { ...base, url, title, description };
@@ -169,7 +172,6 @@ export default function CaptureSheet({ initialSegmentId = '', onClose, onSaved }
   const domain = domainOf(url);
   const attachedDomain = domainOf(attachedUrl);
   const toggle = (name) => setPanel((p) => (p === name ? null : name));
-  const tomorrow = today ? addDays(today, 1) : null;
 
   const helper = segment
     ? type === 'action'
@@ -184,7 +186,14 @@ export default function CaptureSheet({ initialSegmentId = '', onClose, onSaved }
         <OptionButton icon="folder" label={segment?.name ?? 'Segment'} active={!!segment} open={panel === 'segment'} onClick={() => toggle('segment')} />
         {type === 'action' && (
           <>
-            <OptionButton icon="cal" label={dueDate ? dueLabel(dueDate) : 'Due date'} active={!!dueDate} open={panel === 'due'} onClick={() => toggle('due')} />
+            <OptionButton
+              icon="cal"
+              label={dueDate ? dueLabel(dueDate) : weekLabel(dueWeek) ?? 'Due date'}
+              active={!!dueDate || !!dueWeek}
+              open={panel === 'due'}
+              onClick={() => toggle('due')}
+            />
+            <OptionButton icon="clock" label={effortOf(effort)?.label ?? 'Effort'} active={!!effort} open={panel === 'effort'} onClick={() => toggle('effort')} />
             <OptionButton icon="link" label={attachedDomain || 'Link'} active={!!attachedUrl} open={panel === 'link'} onClick={() => toggle('link')} />
           </>
         )}
@@ -221,22 +230,19 @@ export default function CaptureSheet({ initialSegmentId = '', onClose, onSaved }
       )}
       {panel === 'due' && (
         <div className="capture__panel" role="group" aria-label="Due date">
-          {today && (
-            <>
-              <button type="button" className={`rd-btn rd-btn--sm ${dueDate === today ? 'rd-btn--selected' : ''}`} onClick={() => set('dueDate', today)}>
-                Today
-              </button>
-              <button type="button" className={`rd-btn rd-btn--sm ${dueDate === tomorrow ? 'rd-btn--selected' : ''}`} onClick={() => set('dueDate', tomorrow)}>
-                Tomorrow
-              </button>
-            </>
-          )}
-          <input type="date" className="rd-input capture__date" aria-label="Pick a due date" value={dueDate} onChange={(e) => set('dueDate', e.target.value)} />
-          {dueDate && (
-            <button type="button" className="rd-btn rd-btn--sm rd-btn--ghost" onClick={() => set('dueDate', '')}>
-              Clear
-            </button>
-          )}
+          <DueChoice
+            week={dueWeek}
+            date={dueDate}
+            onChange={({ week, date }) => {
+              setDraft((d) => ({ ...d, dueWeek: week, dueDate: date }));
+              setError(null);
+            }}
+          />
+        </div>
+      )}
+      {panel === 'effort' && (
+        <div className="capture__panel" role="group" aria-label="Effort">
+          <EffortChoice value={effort} onChange={(next) => set('effort', next)} />
         </div>
       )}
       {panel === 'link' && (

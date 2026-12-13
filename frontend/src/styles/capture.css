@@ -44,6 +44,7 @@
 }
 .capture__options {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-8);
 }
 .capture__option {
@@ -138,4 +139,9 @@
   flex: 1;
   height: auto;
   min-height: 0;
+}
+@media (max-width: 520px) {
+  .capture__option {
+    flex: 1 1 calc(50% - var(--space-4));
+  }
 }

@@ -11,7 +11,7 @@ const USER_SQL = `select id, username, display_name, email, is_owner,
 const SEGMENT_SQL = `select s.id, s.name, s.color, s.sort_order, s.protected, s.allowed_kinds, s.created_at, s.deleted_at
                        from segments s where s.household_id = $1 order by s.deleted_at nulls first, s.sort_order, s.name`;
 const ITEM_SQL = `select i.id, i.kind, i.state, i.title, s.name as segment, i.segment_id, i.body, i.url, i.description,
-                         i.due_date, i.snoozed_until, i.waiting_on, i.follow_up_date, i.waiting_since, i.completed_at,
+                         i.due_date, i.due_week_start, i.effort, i.snoozed_until, i.waiting_on, i.follow_up_date, i.waiting_since, i.completed_at,
                          u.display_name as created_by, i.created_at, i.updated_at, i.deleted_at
                     from items i
                     left join segments s on s.id = i.segment_id
@@ -103,7 +103,7 @@ export function buildCsvFiles(data) {
     'tracker-checkins.csv': data.trackerCheckins,
   };
   const first = {
-    'items.csv': ['id', 'kind', 'state', 'title', 'segment', 'segmentId', 'body', 'url', 'description', 'dueDate', 'snoozedUntil', 'waitingOn', 'followUpDate', 'waitingSince', 'completedAt', 'createdBy', 'createdAt', 'updatedAt', 'deletedAt'],
+    'items.csv': ['id', 'kind', 'state', 'title', 'segment', 'segmentId', 'body', 'url', 'description', 'dueDate', 'dueWeekStart', 'effort', 'snoozedUntil', 'waitingOn', 'followUpDate', 'waitingSince', 'completedAt', 'createdBy', 'createdAt', 'updatedAt', 'deletedAt'],
     'history.csv': ['id', 'itemId', 'itemTitle', 'type', 'fromState', 'toState', 'note', 'data', 'actor', 'createdAt'],
     'segments.csv': ['id', 'name', 'color', 'sortOrder', 'protected', 'allowedKinds', 'createdAt', 'deletedAt'],
     'users.csv': ['id', 'username', 'displayName', 'email', 'isOwner', 'digestEnabled', 'digestMorningEnabled', 'digestMorningTime', 'digestAfternoonEnabled', 'digestAfternoonTime', 'digestEveningEnabled', 'digestEveningTime', 'createdAt'],

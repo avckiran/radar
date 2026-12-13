@@ -72,7 +72,7 @@ test('sorting an action makes it Active in the segment and records who did it', 
   assert.equal(status, 200);
   assert.deepEqual([json.state, json.segmentName], ['active', 'Finances']);
   const update = db.calls.find(([sql]) => sql.includes('update items'));
-  assert.deepEqual(update[1], [ID, SEG, '2026-10-23']);
+  assert.deepEqual(update[1], [ID, SEG, '2026-10-23', null, null]);
   const event = db.calls.find(([sql]) => sql.includes('insert into item_events'));
   assert.equal(event[1][3], 'u1');
 });

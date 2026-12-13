@@ -1,7 +1,7 @@
-import { daysBetween, monthDay, todayInZone } from '../dates.js';
+import { daysBetween, dueWeekOf, monthDay, todayInZone } from '../dates.js';
 import { describeEvent, dayWithDate, formatStamp } from '../history.js';
 import { domainOf } from '../capture.js';
-import { dueTag, effectiveState, isReturnedSnooze, plural, waitingAgeDays, waitingTag } from './needsAttention.js';
+import { dueTag, effectiveState, isReturnedSnooze, plural, waitingAgeDays, waitingTag, weekTag } from './needsAttention.js';
 
 export function tagFor(item, today, timeZone) {
   if (item.kind !== 'action') return null;
@@ -14,7 +14,7 @@ export function tagFor(item, today, timeZone) {
   if (item.state === 'snoozed') return { kind: 'snoozed', label: `Snoozed until ${dayWithDate(item.snoozed_until)}` };
   if (item.state === 'waiting') return waitingTag(item, today, timeZone);
   if (item.due_date) return dueTag(item.due_date, today);
-  return null;
+  return weekTag(item, today);
 }
 
 export function actionsFor(item, today) {
@@ -76,6 +76,8 @@ export function buildDetail({ item, events, now, timeZone }) {
       domain: item.url ? domainOf(item.url) : null,
       description: item.description ?? '',
       dueDate: item.due_date ?? null,
+      dueWeek: dueWeekOf(item.due_week_start, today),
+      effort: item.effort ?? null,
       snoozedUntil: item.snoozed_until ?? null,
       createdLabel: monthDay(todayInZone(item.created_at, timeZone)),
       creator: item.creator ?? '',
